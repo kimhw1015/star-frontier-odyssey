@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  push:
+    paths:
+      - '*.zip'
+      - 'app/**'
+      - 'settings.gradle.kts'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: for z in *.zip; do [ -f "$z" ] && unzip -o "$z"; done
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - run: yes | sdkmanager --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: |
+          DIR=$(dirname "$(find . -maxdepth 2 -name settings.gradle.kts | head -n 1)")
+          cd "$DIR" && gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/StarFrontierOdyssey.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarFrontierOdyssey-APK
+          path: StarFrontierOdyssey.apk
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "v1.0.${GITHUB_RUN_NUMBER}" StarFrontierOdyssey.apk --title "Star Frontier APK v1.0.${GITHUB_RUN_NUMBER}" --notes "APK Download"
